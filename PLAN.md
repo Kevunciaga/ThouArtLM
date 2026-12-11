@@ -1,32 +1,32 @@
 # Plan: holiday build
 
-Partner session. Kevin builds the pipeline, the friend is the authority on the language. Goal: arrive with everything ready, so the holiday days go to training, listening to outputs and fixing them, not to setup.
+Kevin and Sudarshan learn fine-tuning together by building Wagwan LM. Goal: arrive with setup and data ready, so the days together go to training, reading outputs and fixing them.
 
 ## Definition of done (end of holiday)
 
 1. A LoRA fine-tune of a small open model that answers everyday questions in Jamaican Patois.
 2. A fixed test set of 40 prompts that were never used in training.
-3. A blind A/B result, judged by the friend: base model told to "answer in Patois" vs the fine-tune. Plus a meaning check: does the Patois answer still say what the English answer said?
-4. A short write-up (one page): what we did, 5 good and 5 bad outputs, what the friend would fix next.
+3. A blind A/B result: base model told to "answer in Patois" vs the fine-tune. Plus a meaning check: does the Patois answer still say what the English answer said?
+4. A short write-up (one page): what we did, 5 good and 5 bad outputs, what to fix next.
 
-Stretch only if time is left: a second training round on the friend's corrections.
+Stretch only if time is left: a second training round on the corrections.
 
-## Roles
+## Checking quality without a native speaker
 
-| Who | Owns |
-|---|---|
-| Kevin | environment, data pipeline, training, eval harness, write-up |
-| Friend | style guide, hand-checking data, test prompts, blind judging, saying "no one talks like that" |
+Neither of us speaks Patois, so "sounds right" needs outside anchors:
 
-The friend's ear is the quality bar. Without it we only measure "looks like Patois to a model".
+- Real written Patois as reference: collect examples from existing sources (step 1 below) and compare outputs against them.
+- An LLM judge with a fixed rubric: is it Patois or English with a few swapped words, is it a caricature, does it keep the meaning.
+- If a native speaker can be found, have them check a sample of 20 to 50 outputs. Their verdict beats the judge.
 
-## Open items (answer before leaving)
+## Open items (answer before meeting)
 
 - Dates: which days are you both free, and for how many hours a day?
-- Friend's machine: does it have an NVIDIA GPU? If not, we use only Kevin's laptop (RTX 4060, 8 GB). Bring the charger and a second screen cable if possible.
-- Which Patois? Written Patois has no single standard. Decide with the friend: Jamaican Patois as the friend speaks it, informal chat register, light spelling convention (for example "mi", "yuh", "wah gwaan"). Write the rules in `data/style_guide.md` (local, not committed until the friend agrees).
-- Terms: check the terms of whichever large model writes the rewrites, and of the source dataset, before training on the output. Anthropic and OpenAI terms both have limits on using outputs to train other models; read them, or use an open-weight model for the rewrites, or have the friend write more of it by hand. Decide before generating data.
-- Budget: a hard cap for API cost for the data rewrite (suggest a small number, set it before starting).
+- Machines: does Sudarshan's machine have an NVIDIA GPU? If not, train on Kevin's laptop (RTX 4060, 8 GB).
+- Which Patois? Written Patois has no single standard. Pick a register (informal chat) and a spelling convention (for example "mi", "yuh", "wah gwaan") from the reference sources. Write the rules in `data/style_guide.md`.
+- Terms: check the terms of whichever large model writes the rewrites, and of the source dataset, before training on the output. Anthropic and OpenAI terms both have limits on using outputs to train other models; read them, or use an open-weight model for the rewrites. Decide before generating data.
+- Budget: a hard cap for API cost for the data rewrite, set before starting.
+- Native speaker: anyone who could check a sample?
 
 ## Choices (defaults, change if a reason shows up)
 
@@ -35,53 +35,50 @@ The friend's ear is the quality bar. Without it we only measure "looks like Pato
 | Base model | Qwen2.5-1.5B-Instruct (fallback 0.5B if memory fails, 3B if it is easy) | fits 8 GB with QLoRA, instruct template already built in |
 | Method | QLoRA with TRL `SFTTrainer`, LoRA rank 16 | the Hugging Face course chapter 11 recipe |
 | Source of English Q&A | `databricks-dolly-15k` (human-written, open licence) | clean licence, short answers, varied topics |
-| Data size | 1,500 to 3,000 pairs | enough to change style, small enough to check by hand |
-| Hand-checked | 100 pairs by the friend, rated 1 to 5 for "sounds real" | this is also the filter: drop what scores 1 to 2 |
-| Tracking | a CSV of every run: settings, loss, friend's verdict | keeps the story honest |
+| Data size | 1,500 to 3,000 pairs | enough to change style, small enough to spot-check |
+| Data filter | LLM judge scores every pair 1 to 5, drop 1 to 2; read 100 by hand | catches the worst rewrites |
+| Tracking | a CSV of every run: settings, loss, A/B result | keeps the story honest |
 
-## Phase 1: before travel (about 6 to 8 hours in total, keep it capped)
+## Phase 1: before meeting (about 5 hours in total, keep it capped)
 
-A2 and A3 still come first on the learning plan. Spend only the slots below on this.
+Only setup and data. Training and eval code get written together on site, since that is the part to learn.
 
 | Step | Output | Time |
 |---|---|---|
-| 1. Look for existing Patois text and Patois-English pairs; check licences | a list in `notes/sources.md` | 1 h |
-| 2. Draft the style guide with 10 example sentences and send to the friend now, by message, for early corrections | `style_guide.md` v0 | 1 h |
-| 3. Write the data script: reads Dolly, picks 3,000 short pairs, sends answers for rewrite, writes `train.jsonl` and `test_prompts.jsonl` (40 prompts held out first) | `src/make_data.py` | 2 h |
+| 1. Find existing written Patois and Patois-English pairs; check licences | a list in `notes/sources.md` | 1 h |
+| 2. Draft the style guide with 10 example sentences taken from those sources | `data/style_guide.md` v0 | 1 h |
+| 3. Write the data script: reads Dolly, picks 3,000 short pairs, holds out 40 test prompts first, sends answers for rewrite, writes `train.jsonl` and `test_prompts.jsonl` | `src/make_data.py` | 2 h |
 | 4. Run it on 20 pairs, read them, fix the rewrite prompt; then run the full batch | 3,000 pairs, local | 1 h |
-| 5. Training script on a tiny set (50 pairs, 20 steps) to prove the setup works end to end | `src/train.py` | 2 h |
-| 6. Download the model weights, datasets and wheels so nothing needs a good connection at home | offline-ready | 30 min |
-| 7. Eval skeleton: script that runs the base model and the fine-tune on the 40 test prompts and writes a side-by-side sheet with random A/B order | `src/eval.py` | 1 h |
+| 5. Download model weights, datasets and packages so nothing needs a good connection; run a tiny example from the TRL docs to confirm the GPU setup works | offline-ready | 30 min |
 
-Rule from the plan: data work capped at 2 to 3 days. Here it is capped at the hours above. If the rewrite quality is bad after step 4, stop and bring the 20 examples to the friend rather than tuning prompts alone.
+## Phase 2: together
 
-## Phase 2: on site
+**Day 1: data and first run.**
+1. Read 20 random pairs together against the reference sources. Write down what looks wrong.
+2. Update the style guide and the rewrite prompt. Regenerate the weak part of the data.
+3. Write `src/train.py`. First short training run (30 to 60 minutes).
+4. Write 40 test prompts, 10 each: greetings and small talk, advice, explaining something, a short story or joke.
 
-**Day 1: language and data.**
-1. Friend reads 20 random pairs and rates 1 to 5. Read the low ones aloud and write down why they sound wrong.
-2. Update the style guide and the rewrite prompt from those notes.
-3. Regenerate the weak part of the data. Friend rates 100 pairs total. Keep only 4 to 5.
-4. First short training run (about 30 to 60 minutes) while the friend writes 40 test prompts, 10 each: greetings and small talk, advice, explaining something, a short story or joke.
-
-**Day 2: train and listen.**
+**Day 2: train and compare.**
 1. Full training run. Save the adapter.
-2. Run the 40 test prompts on the base model (with a Patois instruction) and the fine-tune.
-3. Friend reads the sheet blind (A/B shuffled) and picks the better one, with a one-line reason for each.
-4. Read the failure reasons, group them into 3 to 5 types (too English, caricature, wrong words, lost the meaning).
+2. Write `src/eval.py`: runs the base model (with a Patois instruction) and the fine-tune on the 40 test prompts, writes a side-by-side sheet in random A/B order.
+3. Blind A/B: pick the better one per prompt, with a one-line reason. Then run the LLM judge on the same sheet.
+4. Group the failures into 3 to 5 types (too English, caricature, wrong words, lost the meaning).
 
 **Day 3: fix and repeat.**
-1. Change one thing aimed at the top failure type: more data of that kind, friend's hand-written answers, a different learning rate or rank.
+1. Change one thing aimed at the top failure type: more data of that kind, a different learning rate or rank.
 2. Retrain, rerun the same 40 prompts, compare with day 2.
-3. Meaning check: for 20 prompts, the friend or Kevin compares the English answer and the Patois answer and marks "same meaning, mostly, no".
+3. Meaning check: for 20 prompts, compare the English answer and the Patois answer and mark "same meaning, mostly, no".
 
 **Day 4 (or last day): write-up.**
-One page, the A/B table, the best and worst outputs, the next steps. Kevin keeps the repo, the friend gets a copy of the outputs and the style guide.
+One page: the A/B table, the judge scores, the best and worst outputs, the next steps.
 
 ## Risks
 
 | Risk | What to do |
 |---|---|
-| Rewritten Patois sounds like a caricature or like English with "mi" swapped in | friend's examples go into the rewrite prompt as few-shot; hand-check is the filter |
+| Rewritten Patois sounds like a caricature or like English with "mi" swapped in | real examples from the sources go into the rewrite prompt as few-shot; judge filter; hand-read |
+| Neither of us can tell good Patois from bad | lean on reference sources and the judge; get a native speaker's check if at all possible |
 | The model forgets how to answer properly | keep 10 to 20 percent of the data as plain English pairs; check the meaning on the test set |
 | 8 GB runs out of memory | batch size 1 with gradient accumulation, shorter max length (512), or the 0.5B model |
 | Not enough hours | cut stretch goals first, never cut the blind test |
@@ -89,6 +86,4 @@ One page, the A/B table, the best and worst outputs, the next steps. Kevin keeps
 
 ## Not yet decided
 
-- Whether to publish the adapter (needs terms check and the friend's okay).
-- Whether to put a speaker's name in the write-up (ask the friend).
-- Whether to evaluate with an LLM judge too. Decide on site, only after the human A/B is done, so the human result is not influenced by it.
+- Whether to publish the adapter (needs terms check).
