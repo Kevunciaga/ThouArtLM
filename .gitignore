@@ -1,0 +1,23 @@
+# local only: datasets, drafts, model outputs
+data/
+
+# model files and training output
+*.safetensors
+*.bin
+*.gguf
+*.pt
+adapters/
+checkpoints/
+outputs/
+runs/
+wandb/
+
+# secrets
+.env
+*.key
+
+# python
+__pycache__/
+*.pyc
+.venv/
+.ipynb_checkpoints/
