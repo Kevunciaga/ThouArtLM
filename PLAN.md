@@ -22,7 +22,7 @@ Neither of us speaks Patois, so "sounds right" needs outside anchors:
 ## Open items (answer before meeting)
 
 - Dates: which days are you both free, and for how many hours a day?
-- Machines: does Sudarshan's machine have an NVIDIA GPU? If not, train on Kevin's laptop (RTX 4060, 8 GB).
+- Machines: does Sudarshan's machine have an NVIDIA GPU? If not, train on Kevin's laptop (RTX 4060, 8 GB). Backup: Kaggle notebooks (free GPU, weekly hour quota; check current limits, and verify the phone number on both accounts beforehand). If more is needed, rent a GPU by the hour elsewhere (Colab, RunPod, Vast.ai or similar).
 - Which Patois? Written Patois has no single standard. Pick a register (informal chat) and a spelling convention (for example "mi", "yuh", "wah gwaan") from the reference sources. Write the rules in `data/style_guide.md`.
 - Terms: check the terms of whichever large model writes the rewrites, and of the source dataset, before training on the output. Anthropic and OpenAI terms both have limits on using outputs to train other models; read them, or use an open-weight model for the rewrites. Decide before generating data.
 - Budget: a hard cap for API cost for the data rewrite, set before starting.
@@ -80,7 +80,7 @@ One page: the A/B table, the judge scores, the best and worst outputs, the next 
 | Rewritten Patois sounds like a caricature or like English with "mi" swapped in | real examples from the sources go into the rewrite prompt as few-shot; judge filter; hand-read |
 | Neither of us can tell good Patois from bad | lean on reference sources and the judge; get a native speaker's check if at all possible |
 | The model forgets how to answer properly | keep 10 to 20 percent of the data as plain English pairs; check the meaning on the test set |
-| 8 GB runs out of memory | batch size 1 with gradient accumulation, shorter max length (512), or the 0.5B model |
+| 8 GB runs out of memory | batch size 1 with gradient accumulation, shorter max length (512), or the 0.5B model; else move the run to Kaggle or a rented GPU |
 | Not enough hours | cut stretch goals first, never cut the blind test |
 | Dataset or model terms block sharing | keep everything private; do not publish the model or the data until the terms are checked |
 
