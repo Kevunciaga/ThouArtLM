@@ -29,7 +29,7 @@ Early Modern English, around 1600. Write the rules in `notes/style_guide.md`.
 | Method | LoRA with TRL `SFTTrainer`, then the learning track below | Hugging Face course chapter 11 recipe |
 | Prompts | instructions from `databricks-dolly-15k` (only the questions; the teacher writes the answers) | human-written, open licence (confirm), varied |
 | Data size | 1,500 to 3,000 prompts, each with a teacher answer | enough to change style, small enough to spot-check |
-| Reference text | 2 to 3 short examples in the teacher prompt (few-shot), written from Shakespeare-style rules | enough to fix the style; no reference dataset needed |
+| Teacher prompt | rules from `notes/style_guide.md`, zero-shot; few-shot examples only if we write them ourselves | no reference dataset needed |
 | Tracking | `notes/log.md` plus a CSV of every run | keeps the story honest |
 
 How the data is made (response distillation): take a prompt, the teacher answers it in archaic English, save the pair. Training the student on these pairs is SFT. Only prompts are needed from the internet, not prompt and answer pairs.
@@ -68,7 +68,7 @@ Kevin's laptop: RTX 4060, 8 GB. Backup: Kaggle notebooks (free GPU, weekly hour 
 
 | Risk | What to do |
 |---|---|
-| Teacher writes a caricature ("forsooth" everywhere, "-eth" on everything) | good few-shot examples; rule check filter; read 100 by hand |
+| Teacher writes a caricature ("forsooth" everywhere, "-eth" on everything) | clear rules in the teacher prompt; rule check filter; read 100 by hand |
 | Self-distillation copies the student's own errors ("Harken well" opener, "Thee knowest") | rule check filter; that is exactly what step 2 measures |
 | The model forgets how to answer properly | keep 10 to 20 percent plain English pairs; meaning check on the test set |
 | 8 GB runs out of memory | batch size 1 with gradient accumulation, max length 512, QLoRA, or Kaggle |
