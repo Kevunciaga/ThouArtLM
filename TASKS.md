@@ -7,8 +7,8 @@ Log every result in `notes/log.md` (date, what we ran, settings, what came out).
 3. [x] Baseline: rerun `src/baseline.py` with "answer in archaic English" on the 10 test prompts.
 4. [x] Terms: confirm the `databricks-dolly-15k` licence: CC BY-SA 3.0, fine. Qwen3.5 is Apache 2.0. Claude is out as teacher (done, see `notes/sources.md`).
 5. [x] Style guide `notes/style_guide.md`: rules, teacher prompt, 3 few-shot examples.
-6. [ ] Teacher test: download Qwen3.5-9B, run it 4-bit on the 10 test prompts, zero-shot and few-shot, compare. Read them.
-7. [ ] Data script `src/make_data.py`: hold out 40 test prompts, take Dolly questions, teacher answers them in archaic English, write `train.jsonl`. Start with 20, read them, then 2,000.
+6. [ ] Teacher test on Kaggle (the 9B does not fit the laptop): `python src/kaggle_teacher.py test`, compare `teacher_test_zero-shot.md` and `teacher_test_few-shot.md`. Read them.
+7. [ ] Training data on Kaggle: `python src/kaggle_teacher.py generate 500 --few-shot` (running overnight 2026-12-13 as a committed notebook version). Download `train.jsonl` and `test_prompts.jsonl` into `data/`.
 8. [x] Rule check script `src/rule_check.py`: count archaic markers, catch "thou has" and similar errors.
-9. [ ] First SFT run: LoRA on LFM3, small set, few steps. Goal: it trains and saves an adapter.
+9. [x] First SFT run: `src/train.py` works on LFM3 and Qwen3.5-2B, LoRA and QLoRA (smoke test, 20 steps). Eval: `src/eval.py`.
 10. [ ] Commit and push the log.

@@ -43,3 +43,18 @@ Same 10 test prompts, system prompt asking for Early Modern English (thou, thee,
 - Qwen3.5-2B: more varied, but preachy ("Thou shalt not...") and drifts from the question (rain: invents a storm instead of saying it cannot know). Grammar slips: "Thee knowest", mixes "you" and "thou".
 - So the fine-tune has to beat a decent prompted baseline. Targets: the style with no system prompt, correct thou/thee grammar, no stock opener, and answers as correct as plain English ones.
 - Hint for the teacher: if 2B models do this well, Qwen3.5-9B is likely good enough.
+
+## 2026-12-13: teacher test, Qwen3.5-9B 4-bit on Kaggle T4 (`notes/teacher_test_*.md`)
+
+The 9B does not fit the laptop (about 8 GB at 4-bit: its 248k-word embedding tables stay 16-bit), so it ran on Kaggle.
+
+| | Zero-shot | Few-shot (3 examples) |
+|---|---|---|
+| Rule check pass rate | 0.7 | 0.7 |
+| Archaic words per 100 | 7.5 | 9.1 |
+| Time for 10 prompts | 306 s | 165 s |
+
+- Far better than the 2B: correct "thou askest", "it boileth", "thou needest", facts right (Rayleigh scattering, egg times), no stock openers, no "good sir".
+- Few-shot wins: shorter, more concrete and more helpful. Zero-shot preaches and pads ("Thou must first consider thy own nature...").
+- Both still slip: few-shot "My friend" answer mixes "you" and "thou"; both invent directions to a beach. The rule check filter drops the first kind.
+- Decision: few-shot for the training data.
