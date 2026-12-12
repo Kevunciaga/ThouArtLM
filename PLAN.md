@@ -1,89 +1,75 @@
-# Plan: holiday build
+# Plan: Thou Art LM
 
-Kevin and Sudarshan learn fine-tuning together by building Wagwan LM. Goal: arrive with setup and data ready, so the days together go to training, reading outputs and fixing them.
+Kevin and Sudarshan learn fine-tuning together: a small open model fine-tuned to answer in archaic English (Early Modern English, the English of Shakespeare and the King James Bible).
 
-## Definition of done (end of holiday)
+Changed 2026-12-12 from Jamaican Patois: written Patois is too scarce, and neither of us can judge it. Archaic English has lots of public-domain text, a teacher model can write it, and we can both read it. Patois stays parked as a harder second project (notes in `notes/sources.md`).
 
-1. A LoRA fine-tune of a small open model that answers everyday questions in Jamaican Patois.
+## Definition of done
+
+1. A LoRA fine-tune that answers everyday questions in archaic English and still gives correct, useful answers.
 2. A fixed test set of 40 prompts that were never used in training.
-3. A blind A/B result: base model told to "answer in Patois" vs the fine-tune. Plus a meaning check: does the Patois answer still say what the English answer said?
-4. A short write-up (one page): what we did, 5 good and 5 bad outputs, what to fix next.
+3. A blind A/B result: base model told to "answer in archaic English" vs the fine-tune. Plus a meaning check: does the archaic answer still say what a plain answer would say?
+4. A short write-up: what we did, 5 good and 5 bad outputs, what to fix next.
 
-Stretch only if time is left: a second training round on the corrections.
+## Target style
 
-## Checking quality without a native speaker
-
-Neither of us speaks Patois, so "sounds right" needs outside anchors:
-
-- Real written Patois as reference: collect examples from existing sources (step 1 below) and compare outputs against them.
-- An LLM judge with a fixed rubric: is it Patois or English with a few swapped words, is it a caricature, does it keep the meaning.
-- If a native speaker can be found, have them check a sample of 20 to 50 outputs. Their verdict beats the judge.
-
-## Open items (answer before meeting)
-
-- Dates: which days are you both free, and for how many hours a day?
-- Machines: does Sudarshan's machine have an NVIDIA GPU? If not, train on Kevin's laptop (RTX 4060, 8 GB). Backup: Kaggle notebooks (free GPU, weekly hour quota; check current limits, and verify the phone number on both accounts beforehand). If more is needed, rent a GPU by the hour elsewhere (Colab, RunPod, Vast.ai or similar).
-- Which Patois? Written Patois has no single standard. Pick a register (informal chat) and a spelling convention (for example "mi", "yuh", "wah gwaan") from the reference sources. Write the rules in `data/style_guide.md`.
-- Terms: check the terms of whichever large model writes the rewrites, and of the source dataset, before training on the output. Anthropic and OpenAI terms both have limits on using outputs to train other models; read them, or use an open-weight model for the rewrites. Decide before generating data.
-- Budget: a hard cap for API cost for the data rewrite, set before starting.
-- Native speaker: anyone who could check a sample?
+Early Modern English, around 1600. Write the rules in `notes/style_guide.md`.
+- Pronouns: thou (subject), thee (object), thy/thine (possessive), ye (plural).
+- Verb endings: "thou hast", "thou art", "thou knowest"; "he hath", "she doth", "it maketh".
+- Words: 'tis, ere, hither, whither, wherefore (= why), prithee, methinks, nay, aye.
+- Not a caricature: no "forsooth" in every line, no fake "-eth" on every word. Modern facts are fine, said in old style.
 
 ## Choices (defaults, change if a reason shows up)
 
 | Choice | Default | Why |
 |---|---|---|
-| Base model | Qwen2.5-1.5B-Instruct (fallback 0.5B if memory fails, 3B if it is easy) | fits 8 GB with QLoRA, instruct template already built in |
-| Method | QLoRA with TRL `SFTTrainer`, LoRA rank 16 | the Hugging Face course chapter 11 recipe |
-| Source of English Q&A | `databricks-dolly-15k` (human-written, open licence) | clean licence, short answers, varied topics |
-| Data size | 1,500 to 3,000 pairs | enough to change style, small enough to spot-check |
-| Data filter | LLM judge scores every pair 1 to 5, drop 1 to 2; read 100 by hand | catches the worst rewrites |
-| Tracking | a CSV of every run: settings, loss, A/B result | keeps the story honest |
+| Student models | LiquidAI/LFM3-1.7B and Qwen/Qwen3.5-2B | both load and run on the 8 GB laptop |
+| Teacher (writes the training answers) | Qwen/Qwen3.5-9B, 4-bit, local, prompted to answer in archaic English | Apache 2.0 allows training on its outputs. Claude cannot be the teacher: Anthropic's Usage Policy bans training models on Claude outputs |
+| Second teacher (comparison) | self-distillation: each student, prompted, is its own teacher | Travis's method for caveman models; tests whether a bigger teacher is worth it |
+| Method | LoRA with TRL `SFTTrainer`, then the learning track below | Hugging Face course chapter 11 recipe |
+| Prompts | instructions from `databricks-dolly-15k` (only the questions; the teacher writes the answers) | human-written, open licence (confirm), varied |
+| Data size | 1,500 to 3,000 prompts, each with a teacher answer | enough to change style, small enough to spot-check |
+| Reference text | 2 to 3 short examples in the teacher prompt (few-shot), written from Shakespeare-style rules | enough to fix the style; no reference dataset needed |
+| Tracking | `notes/log.md` plus a CSV of every run | keeps the story honest |
 
-## Phase 1: before meeting (about 5 hours in total, keep it capped)
+How the data is made (response distillation): take a prompt, the teacher answers it in archaic English, save the pair. Training the student on these pairs is SFT. Only prompts are needed from the internet, not prompt and answer pairs.
 
-Only setup and data. Training and eval code get written together on site, since that is the part to learn.
+## Checking quality
 
-| Step | Output | Time |
-|---|---|---|
-| 1. Find existing written Patois and Patois-English pairs; check licences | a list in `notes/sources.md` | 1 h |
-| 2. Draft the style guide with 10 example sentences taken from those sources | `data/style_guide.md` v0 | 1 h |
-| 3. Write the data script: reads Dolly, picks 3,000 short pairs, holds out 40 test prompts first, sends answers for rewrite, writes `train.jsonl` and `test_prompts.jsonl` | `src/make_data.py` | 2 h |
-| 4. Run it on 20 pairs, read them, fix the rewrite prompt; then run the full batch | 3,000 pairs, local | 1 h |
-| 5. Download model weights, datasets and packages so nothing needs a good connection; run a tiny example from the TRL docs to confirm the GPU setup works | offline-ready | 30 min |
+We can both read archaic English, so the human A/B works. Add two automatic checks:
+- Rule check (script): count archaic markers, and catch grammar errors such as "thou has" or "you hast".
+- LLM judge with a fixed rubric: is it archaic, is it a caricature, does it keep the meaning, is the answer correct.
 
-## Phase 2: together
+## Learning track: methods to compare
 
-**Day 1: data and first run.**
-1. Read 20 random pairs together against the reference sources. Write down what looks wrong.
-2. Update the style guide and the rewrite prompt. Regenerate the weak part of the data.
-3. Write `src/train.py`. First short training run (30 to 60 minutes).
-4. Write 40 test prompts, 10 each: greetings and small talk, advice, explaining something, a short story or joke.
+Change one thing at a time.
 
-**Day 2: train and compare.**
-1. Full training run. Save the adapter.
-2. Write `src/eval.py`: runs the base model (with a Patois instruction) and the fine-tune on the 40 test prompts, writes a side-by-side sheet in random A/B order.
-3. Blind A/B: pick the better one per prompt, with a one-line reason. Then run the LLM judge on the same sheet.
-4. Group the failures into 3 to 5 types (too English, caricature, wrong words, lost the meaning).
+| Step | Method | Compared against | Measure |
+|---|---|---|---|
+| 1 | SFT with LoRA (16-bit) on LFM3 and Qwen3.5-2B, same 9B-teacher data, same settings | each other, and both prompted base models | A/B, rule check, judge, meaning |
+| 2 | Teacher comparison on the winner: 9B teacher data vs self-distillation data | step 1 | is a bigger teacher worth it? |
+| 3 | SFT with QLoRA (4-bit) on the winning model | step 1 LoRA | GPU memory, speed, quality |
+| 4 | DPO: pairs of a good archaic answer vs a bad one (modern, caricature, wrong grammar) | step 1 or 3 | rule check, judge, A/B |
+| 5 | Logit distillation, stretch: Qwen3.5-9B into Qwen3.5-2B (same tokenizer, so this works; not into LFM3) | step 1 | quality per model size |
 
-**Day 3: fix and repeat.**
-1. Change one thing aimed at the top failure type: more data of that kind, a different learning rate or rank.
-2. Retrain, rerun the same 40 prompts, compare with day 2.
-3. Meaning check: for 20 prompts, compare the English answer and the Patois answer and mark "same meaning, mostly, no".
+Dropped for now: RL (GRPO), too much for this project; later. Continued pretraining on raw Shakespeare, not needed.
 
-**Day 4 (or last day): write-up.**
-One page: the A/B table, the judge scores, the best and worst outputs, the next steps.
+Notes:
+- SFT is the category. LoRA and QLoRA are cheap ways to do it. DPO and RL learn from preferences or rewards instead of copying answers.
+- Two kinds of distillation: response distillation (the student copies the teacher's words; steps 1 and 2) and logit distillation (the student copies the teacher's probabilities for every token; step 5). Logit distillation needs the same tokenizer, so only Qwen into Qwen.
+- Self-distillation: same model as teacher, with a style prompt; the student learns to keep the style without the prompt.
+- Full fine-tuning does not fit 8 GB at this size (roughly 25 GB or more). Only on a rented GPU.
+
+## Machines
+
+Kevin's laptop: RTX 4060, 8 GB. Backup: Kaggle notebooks (free GPU, weekly hour quota; verify phone numbers for internet access). More: rent a GPU by the hour (Colab, RunPod, Vast.ai or similar).
 
 ## Risks
 
 | Risk | What to do |
 |---|---|
-| Rewritten Patois sounds like a caricature or like English with "mi" swapped in | real examples from the sources go into the rewrite prompt as few-shot; judge filter; hand-read |
-| Neither of us can tell good Patois from bad | lean on reference sources and the judge; get a native speaker's check if at all possible |
-| The model forgets how to answer properly | keep 10 to 20 percent of the data as plain English pairs; check the meaning on the test set |
-| 8 GB runs out of memory | batch size 1 with gradient accumulation, shorter max length (512), or the 0.5B model; else move the run to Kaggle or a rented GPU |
+| Teacher writes a caricature ("forsooth" everywhere, "-eth" on everything) | good few-shot examples; rule check filter; read 100 by hand |
+| Self-distillation copies the student's own errors ("Harken well" opener, "Thee knowest") | rule check filter; that is exactly what step 2 measures |
+| The model forgets how to answer properly | keep 10 to 20 percent plain English pairs; meaning check on the test set |
+| 8 GB runs out of memory | batch size 1 with gradient accumulation, max length 512, QLoRA, or Kaggle |
 | Not enough hours | cut stretch goals first, never cut the blind test |
-| Dataset or model terms block sharing | keep everything private; do not publish the model or the data until the terms are checked |
-
-## Not yet decided
-
-- Whether to publish the adapter (needs terms check).
