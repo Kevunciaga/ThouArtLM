@@ -29,7 +29,7 @@ Early Modern English, around 1600. Write the rules in `notes/style_guide.md`.
 | Method | LoRA with TRL `SFTTrainer`, then the learning track below | Hugging Face course chapter 11 recipe |
 | Prompts | instructions from `databricks-dolly-15k` (only the questions; the teacher writes the answers) | human-written, open licence (confirm), varied |
 | Data size | 1,500 to 3,000 prompts, each with a teacher answer | enough to change style, small enough to spot-check |
-| Teacher prompt | rules from `notes/style_guide.md`, zero-shot; few-shot examples only if we write them ourselves | no reference dataset needed |
+| Teacher prompt | rules plus 3 few-shot examples from `notes/style_guide.md` | no reference dataset needed |
 | Tracking | `notes/log.md` plus a CSV of every run | keeps the story honest |
 
 How the data is made (response distillation): take a prompt, the teacher answers it in archaic English, save the pair. Training the student on these pairs is SFT. Only prompts are needed from the internet, not prompt and answer pairs.
