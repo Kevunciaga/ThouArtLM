@@ -9,6 +9,6 @@ Log every result in `notes/log.md` (date, what we ran, settings, what came out).
 5. [x] Style guide `notes/style_guide.md`: rules, teacher prompt, 3 few-shot examples.
 6. [ ] Teacher test: download Qwen3.5-9B, run it 4-bit on the 10 test prompts, zero-shot and few-shot, compare. Read them.
 7. [ ] Data script `src/make_data.py`: hold out 40 test prompts, take Dolly questions, teacher answers them in archaic English, write `train.jsonl`. Start with 20, read them, then 2,000.
-8. [ ] Rule check script `src/rule_check.py`: count archaic markers, catch "thou has" and similar errors.
+8. [x] Rule check script `src/rule_check.py`: count archaic markers, catch "thou has" and similar errors.
 9. [ ] First SFT run: LoRA on LFM3, small set, few steps. Goal: it trains and saves an adapter.
 10. [ ] Commit and push the log.
