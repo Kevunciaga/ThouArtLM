@@ -25,7 +25,6 @@ Default for Wagwan LM: informal, since that is what people actually type. Write 
 
 - Licence on the JamPatoisNLI dataset card.
 - Whether CreoleVal or Kreyòl-MT include Jamaican and under what licence.
-- Licence of `databricks-dolly-15k` (believed CC BY-SA 3.0; confirm on the card).
 - Terms of the model that rewrites the answers into Patois.
 
 ## Anthropic terms (checked 2026-12-12): Claude cannot write the training data
@@ -34,3 +33,9 @@ Default for Wagwan LM: informal, since that is what people actually type. Write 
 - Consumer Terms, section 3: no using the services "to develop or train any artificial intelligence or machine learning algorithms or models".
 - Commercial Terms (API), D.4: no training competing AI models "except as expressly approved by Anthropic".
 - Result: Claude outputs are out as training data unless Anthropic gives written permission. Use an open-weight model whose licence allows training on its outputs (Qwen3.5 is Apache 2.0) as the teacher.
+
+## Dolly licence (checked 2026-12-12)
+
+- `databricks/databricks-dolly-15k` is CC BY-SA 3.0, "for any purpose, whether academic or commercial". Some parts copy Wikipedia text, also CC BY-SA 3.0.
+- What it means for us: credit Databricks (and Wikipedia) if we publish anything built from it. Share-alike: a published dataset made from it (prompts plus teacher answers) must also be CC BY-SA 3.0.
+- Use the prompts that need no reference passage: categories `open_qa`, `general_qa`, `brainstorming`, `creative_writing`, `classification`. Skip `closed_qa`, `summarization`, `information_extraction`: they come with a Wikipedia passage in the `context` field.
