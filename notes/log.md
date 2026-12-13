@@ -102,3 +102,17 @@ What it shows:
 - The rule check prefers the 2B-taught students, but it only counts archaic words and grammar. The 9B-taught students write lighter archaic ("possesseth", "thou mayst") with more correct content: Qwen now defines a narcissist correctly, where the 2B-taught one called the reader one.
 - LFM3 from 9B still gets facts wrong (cracks the egg before boiling it at "150 degrees Fahrenheit"). Qwen from 9B is right.
 - The rule check alone cannot pick the winner. Next: blind A/B (`notes/ab_qwen2b_from_9b.md`, `notes/ab_lfm3_from_9b.md`).
+
+### First-pass A/B judgement (by Claude Code, not blind)
+
+Claude Code judged both A/B sheets: tuned (no prompt) vs base given the archaic prompt, for style, grammar and a correct, helpful answer. Not fully blind: it had seen the key for a few Qwen rows, and the LFM3 base is easy to spot by its "Hark, good sir or maid" opener. Our own blind picks are still the real test.
+
+| Student (9B data) | Tuned wins | Tuned wins, excluding near-ties (both wrong) | Hand-written 10 |
+|---|---|---|---|
+| Qwen3.5-2B | 38 of 50 | 32 of 41 | 10 of 10 |
+| LFM3-1.7B | 32 of 50 | 29 of 41 | 8 of 10 |
+
+Notes:
+- Tuned wins come from no stock opener, no "good sir", shorter and more direct answers.
+- Facts are weak for all four models on trivia: wrong NATO member, invented Nobel winners, Electro called DC, wrong Super Bowl lists, wrong Taylor Swift albums. Fine-tuning a 2B model does not add knowledge.
+- LFM3 tuned keeps some factual mistakes the base gets right (sky colour physics reversed, Sweden as newest NATO member, evergreen plants).
