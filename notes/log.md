@@ -93,7 +93,7 @@ Same training and eval as the 2B runs (LoRA rank 16, 2 epochs, 50 test prompts, 
 
 | Run | Pairs | Peak GPU | Loss | Rule-check pass rate, tuned (no prompt) | Archaic words per 100 |
 |---|---|---|---|---|---|
-| Qwen3.5-2B from 9B | 275 | 4.5 GB | see run_info | 0.34 | 3.8 |
+| Qwen3.5-2B from 9B | 275 | 4.5 GB | 1.95 to 1.14 | 0.34 | 3.8 |
 | LFM3 from 9B | 275 | 4.2 GB | 2.18 to 1.41 | 0.36 | 4.1 |
 | (v2 Qwen3.5-2B self-distilled) | 216 | 4.5 GB | 1.16 to 0.49 | 0.52 | 6.7 |
 | (v2 LFM3 from 2B) | 216 | 4.2 GB | 1.82 to 1.17 | 0.48 | 7.9 |
