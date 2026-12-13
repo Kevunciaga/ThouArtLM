@@ -84,3 +84,21 @@ What it shows:
 - Laptop is enough for training: each run is under 2 minutes. Kaggle is only needed for the 9B teacher.
 
 Next: same runs on the 9B data (`data/train.jsonl` from Kaggle), then the blind A/B.
+
+## 2026-12-13 morning: students trained on the 9B teacher's answers
+
+Kaggle output: 800 few-shot answers from Qwen3.5-9B (`data/train_9b_fewshot.jsonl`). Only 275 pass the rule check (0.34). 508 of the failures are plain modern English, mostly on fact questions; 17 mix thou and you. The teacher test (0.7) was on chatty prompts, and Dolly is mostly fact questions, where the teacher drops the style.
+
+Same training and eval as the 2B runs (LoRA rank 16, 2 epochs, 50 test prompts, no prompt for the tuned model).
+
+| Run | Pairs | Peak GPU | Loss | Rule-check pass rate, tuned (no prompt) | Archaic words per 100 |
+|---|---|---|---|---|---|
+| Qwen3.5-2B from 9B | 275 | 4.5 GB | see run_info | 0.34 | 3.8 |
+| LFM3 from 9B | 275 | 4.2 GB | 2.18 to 1.41 | 0.36 | 4.1 |
+| (v2 Qwen3.5-2B self-distilled) | 216 | 4.5 GB | 1.16 to 0.49 | 0.52 | 6.7 |
+| (v2 LFM3 from 2B) | 216 | 4.2 GB | 1.82 to 1.17 | 0.48 | 7.9 |
+
+What it shows:
+- The rule check prefers the 2B-taught students, but it only counts archaic words and grammar. The 9B-taught students write lighter archaic ("possesseth", "thou mayst") with more correct content: Qwen now defines a narcissist correctly, where the 2B-taught one called the reader one.
+- LFM3 from 9B still gets facts wrong (cracks the egg before boiling it at "150 degrees Fahrenheit"). Qwen from 9B is right.
+- The rule check alone cannot pick the winner. Next: blind A/B (`notes/ab_qwen2b_from_9b.md`, `notes/ab_lfm3_from_9b.md`).
