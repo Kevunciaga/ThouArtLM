@@ -11,4 +11,7 @@ Log every result in `notes/log.md` (date, what we ran, settings, what came out).
 7. [ ] Training data on Kaggle: `python src/kaggle_teacher.py generate 500 --few-shot` (running overnight 2026-12-13 as a committed notebook version). Download `train.jsonl` and `test_prompts.jsonl` into `data/`.
 8. [x] Rule check script `src/rule_check.py`: count archaic markers, catch "thou has" and similar errors.
 9. [x] First SFT run: `src/train.py` works on LFM3 and Qwen3.5-2B, LoRA and QLoRA (smoke test, 20 steps). Eval: `src/eval.py`.
-10. [ ] Commit and push the log.
+10. [x] Dry run of the whole method with the 2B as teacher (self-distillation): results in `notes/log.md`.
+11. [ ] Download Kaggle output into `data/`, train LFM3 and Qwen3.5-2B on the 9B data (`src/train.py`), eval (`src/eval.py`), blind A/B (`notes/ab_*.md`).
+12. [ ] LoRA vs QLoRA on the winner, fair eval (4-bit base for QLoRA).
+13. [ ] DPO.

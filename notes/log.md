@@ -58,3 +58,29 @@ The 9B does not fit the laptop (about 8 GB at 4-bit: its 248k-word embedding tab
 - Few-shot wins: shorter, more concrete and more helpful. Zero-shot preaches and pads ("Thou must first consider thy own nature...").
 - Both still slip: few-shot "My friend" answer mixes "you" and "thou"; both invent directions to a beach. The rule check filter drops the first kind.
 - Decision: few-shot for the training data.
+
+## 2026-12-13 night: first real fine-tunes, Qwen3.5-2B as teacher (self-distillation)
+
+While the 9B data generates on Kaggle, a dry run of the whole method with a weaker teacher: Qwen3.5-2B, prompted (zero-shot), answered 1,200 Dolly prompts (`data/selfdistill_qwen2b.jsonl`, 75 answers per minute on the laptop). Students trained on the answers that pass the rule check, with no system prompt. Eval: 50 test prompts (10 hand-written + 40 held-out Dolly, `data/test_prompts.jsonl`), no system prompt for the tuned model. Files: `notes/eval_*.md`, blind sheets `notes/ab_*.md`.
+
+Training: LoRA rank 16, 2 epochs, lr 2e-4, about 1.5 min per run on the laptop.
+
+| Run | Pairs | Peak GPU | Loss | Rule-check pass rate, tuned (no prompt) | Base, prompted |
+|---|---|---|---|---|---|
+| v1 Qwen3.5-2B, self-distilled | 327 | 4.5 GB | 1.17 to 0.45 | 0.24 | 0.34 |
+| v1 LFM3 from Qwen 2B answers | 327 | 4.2 GB | 1.85 to 1.13 | 0.22 | 0.02 |
+| v2 Qwen3.5-2B, self-distilled | 216 | 4.5 GB | 1.16 to 0.49 | **0.52** | 0.34 |
+| v2 LFM3 from Qwen 2B answers | 216 | 4.2 GB | 1.82 to 1.17 | **0.48** | 0.02 |
+| v2 LFM3, QLoRA | 216 | 1.9 GB | 1.90 to 1.21 | 0.36 | 0.02 |
+
+(v1 pass rates re-scored with the stricter rule check.)
+
+What it shows:
+- Both students learned the style with no prompt at all: base with no prompt scores 0.0, tuned 0.5.
+- Self-distillation copies the teacher's tics. v1 learned the 2B's "Thou shalt know that..." / "Thou knowest that..." opener (26 and 34 of 50 answers). Fix: the rule check now flags that opener; v2 drops those pairs (216 kept instead of 327) and the tic is gone (1 and 0 of 50). Lesson: filter the data for tics, or the student learns them.
+- Qwen's loss is much lower than LFM3's: it is learning its own outputs (self-distillation), LFM3 is learning another model's.
+- Content is still weak, as the 2B teacher was: "What is a narcissist?" gets "Thou art a man who..." (calls the reader the narcissist), and LFM3 boils an egg "upon a hot stone". The 9B teacher data should fix this.
+- QLoRA: less than half the GPU memory (1.9 vs 4.2 GB), same time, lower pass rate (0.36 vs 0.48). Caveat: eval loads the base in 16-bit with the adapter trained on the 4-bit base; a fairer QLoRA eval loads the base in 4-bit too.
+- Laptop is enough for training: each run is under 2 minutes. Kaggle is only needed for the 9B teacher.
+
+Next: same runs on the 9B data (`data/train.jsonl` from Kaggle), then the blind A/B.

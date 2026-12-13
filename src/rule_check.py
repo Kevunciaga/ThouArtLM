@@ -39,8 +39,9 @@ MODERN_AFTER_THOU = {
 # "thee" doing the action is an error ("thee knowest", "thee art")
 SUBJECT_VERBS = {"art", "hast", "dost", "wilt", "shalt", "canst", "are", "is", "have", "has", "will", "can"}
 OPENERS = re.compile(
-    r"^\W*(hark|harken|hearken|behold|good morrow|greetings|ah|oh|lo|verily|forsooth|well met)\b", re.I
-)
+    r"^\W*(hark|harken|hearken|behold|good morrow|greetings|ah|oh|lo|verily|forsooth|well met"
+    r"|thou (shalt|must|mayst|wilt) know that|thou knowest (well )?that)\b", re.I
+)  # the last group is a tic the 2B teacher passed on: "Thou shalt know that...", "Thou knowest that..."
 GOOD_SIR = re.compile(r"\bgood (sir|maid|madam|lady|friend)\b", re.I)
 OVERDONE = {"forsooth", "verily", "hark", "lo"}
 
@@ -104,7 +105,9 @@ def summary(results):
 
 def read_table(path):
     """Answer columns of a markdown results table, as {column name: [answers]}."""
-    rows = [l.rstrip("\n") for l in open(path) if l.startswith("| ")]
+    lines = [l.rstrip("\n") for l in open(path)]
+    start = next(i for i, l in enumerate(lines) if l.startswith("| Prompt"))  # the answers table
+    rows = [l for l in lines[start:] if l.startswith("| ")]
     header = [c.strip() for c in rows[0].strip("|").split(" | ")]
     columns = {h: [] for h in header[1:]}
     for row in rows[1:]:
