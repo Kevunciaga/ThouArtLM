@@ -44,6 +44,12 @@ OPENERS = re.compile(
 )  # the last group is a tic the 2B teacher passed on: "Thou shalt know that...", "Thou knowest that..."
 GOOD_SIR = re.compile(r"\bgood (sir|maid|madam|lady|friend)\b", re.I)
 OVERDONE = {"forsooth", "verily", "hark", "lo"}
+# made-up archaic forms: -eth/-est stuck on words that never take it ("I ameth", "it beeth")
+FAKE_ARCHAIC = {
+    "ameth", "areth", "iseth", "beeth", "waseth", "wereth", "haveth", "haseth", "caneth", "willeth",
+    "shalleth", "mayeth", "musteth", "wouldeth", "couldeth", "shouldeth", "mighteth", "beest",
+}
+MAX_ARCHAIC = 18.0  # more archaic words per 100 than this reads as caricature (9B teacher: about 9)
 
 
 def is_eth_est(word):
@@ -63,8 +69,11 @@ def check(text):
             errors.append(f"thee {b}")
         if a in {"i", "we", "they"} and is_eth_est(b) and b.endswith("eth"):
             errors.append(f"{a} {b}")
+        if a in {"he", "she", "it"} and is_eth_est(b) and b.endswith("est") and True:
+            errors.append(f"{a} {b}")  # "it makest": -est belongs to thou, -eth to he/she/it
         if a == "you" and b in {"art", "hast", "dost", "knowest", "wilt", "shalt", "canst"}:
             errors.append(f"you {b}")
+    errors += [f"fake {w}" for w in words if w in FAKE_ARCHAIC]
     thou_forms = sum(1 for w in words if w in {"thou", "thee", "thy", "thine"})
     you_forms = sum(1 for w in words if w in {"you", "your", "yours", "yourself"})
     if thou_forms and you_forms:
@@ -76,7 +85,7 @@ def check(text):
         "errors": errors,
         "opener": bool(OPENERS.search(text)),
         "good_sir": bool(GOOD_SIR.search(text)),
-        "overdone": overdone > 1,
+        "overdone": overdone > 1 or 100 * markers / n > MAX_ARCHAIC,
     }
 
 

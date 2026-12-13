@@ -152,3 +152,19 @@ What it shows:
 - It overshoots. "-eth" words went from 109 to 265 across the 50 answers, and 4 answers use made-up forms ("I ameth", "beeth"). Reward accuracy hit 1.0 by step 32: the pairs are easy, and DPO is optimising the same rule check we score with, so the rule-check number flatters it (reward hacking).
 - Facts are unchanged or worse (NATO answer got stranger). DPO shapes style, not knowledge.
 - Next: add the fake forms to the rule check as errors, rebuild pairs so they count against an answer, retrain with fewer steps or a lower lr, and judge by reading, not only by the rule check.
+
+### DPO v3: stricter rule check, natural-density pairs
+
+Rule check changes (`src/rule_check.py`): made-up forms are errors ("ameth", "beeth", "iseth"...), "he/she/it" + "-est" is an error ("it makest"), more than 18 archaic words per 100 counts as overdone.
+
+Pair changes (`src/dpo_pairs.py`): chosen = passing answer nearest 8 archaic words per 100 (not the most archaic); rejected = an answer with a real mistake if any (85 of 417), else the most modern. All samples saved to `data/dpo_pairs_v2_samples.jsonl`. Training: lr 2e-5, 2 epochs, 4.3 min. Final reward accuracy 0.97, margin 0.85 (v2: 1.0 and 3.99).
+
+All scored with the new, stricter rule check, 50 test prompts, no prompt:
+
+| Model | Pass rate | Archaic per 100 | Grammar errors | Made-up forms | "-eth" words |
+|---|---|---|---|---|---|
+| SFT | 0.32 | 3.6 | 1 | 0 | 109 |
+| DPO v2 (lr 5e-5, most-archaic chosen) | 0.64 | 14.6 | 7 | 5 | 265 |
+| DPO v3 (lr 2e-5, natural chosen) | 0.50 | 7.2 | 3 | 0 | 162 |
+
+v3 reads most like the 9B teacher (about 9 per 100): more archaic than SFT, no made-up forms, no caricature. v2 still scores higher on pass rate but reads as caricature. Answers stay close to SFT in content (narcissist answer almost word for word); facts unchanged (Georgia mascot still wrong). Keep v3 as the DPO result.

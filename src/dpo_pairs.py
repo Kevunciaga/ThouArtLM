@@ -5,7 +5,7 @@
 1. Merge the SFT LoRA adapter into the base and save it (DPO starts from this, and uses it as the reference).
 2. Take fresh Dolly prompts the SFT model never saw (not the 800 teacher prompts, not the test set).
 3. Sample 4 answers per prompt, no system prompt, temperature 0.8.
-4. Chosen = best passing answer, rejected = a failing answer. Skip prompts where all pass or all fail.
+4. Chosen = passing answer nearest 8 archaic words per 100, rejected = a broken or modern answer. Skip prompts where all pass or all fail.
 """
 
 import argparse
@@ -56,14 +56,20 @@ def sample(tok, model, prompts):
     return [answers[i * SAMPLES:(i + 1) * SAMPLES] for i in range(len(prompts))]
 
 
+TARGET = 8.0  # archaic words per 100 to aim for (9B teacher: about 9); "more" is not better
+
+
 def pick(answers):
     scored = [(a, check(a)) for a, finished in answers if finished]  # drop cut-off answers
     good = [(a, r) for a, r in scored if passes(r)]
     bad = [(a, r) for a, r in scored if not passes(r)]
     if not good or not bad:
         return None
-    chosen = max(good, key=lambda x: x[1]["archaic_per_100"])
-    rejected = min(bad, key=lambda x: x[1]["archaic_per_100"])
+    # chosen: a passing answer at a natural density, not the most archaic one (v1 learned "more -eth wins")
+    chosen = min(good, key=lambda x: abs(x[1]["archaic_per_100"] - TARGET))
+    # rejected: a real mistake (fake form, bad grammar, caricature) if there is one, else the most modern
+    broken = [(a, r) for a, r in bad if r["errors"] or r["overdone"] or r["opener"]]
+    rejected = broken[0] if broken else min(bad, key=lambda x: x[1]["archaic_per_100"])
     return chosen[0], rejected[0]
 
 
@@ -84,10 +90,12 @@ def main():
     _, pool = dolly_prompts()
     prompts = pool[N_TEACHER:N_TEACHER + args.n]
     kept, start = 0, time.time()
+    samples = open(args.out.replace(".jsonl", "_samples.jsonl"), "w")  # every answer, to re-pick pairs later
     with open(args.out, "w") as f:
         for i in range(0, len(prompts), BATCH):
             batch = prompts[i:i + BATCH]
             for p, answers in zip(batch, sample(tok, model, batch)):
+                samples.write(json.dumps({"prompt": p, "answers": answers}) + "\n")
                 pair = pick(answers)
                 if pair:
                     f.write(json.dumps({"prompt": p, "chosen": pair[0], "rejected": pair[1]}) + "\n")
