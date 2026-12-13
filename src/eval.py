@@ -21,7 +21,7 @@ import time
 
 import torch
 from peft import PeftModel
-from transformers import AutoModelForCausalLM, AutoTokenizer
+from transformers import AutoModelForCausalLM, AutoTokenizer, BitsAndBytesConfig
 
 sys.path.insert(0, os.path.dirname(__file__))
 from baseline import PROMPTS as TEST_PROMPTS, SYSTEM, cell  # noqa: E402
@@ -54,6 +54,7 @@ def main():
     ap.add_argument("--adapter", required=True)
     ap.add_argument("--tag", required=True)
     ap.add_argument("--test-file", default="")
+    ap.add_argument("--qlora", action="store_true", help="load the base in 4-bit, as it was trained")
     args = ap.parse_args()
 
     prompts = list(TEST_PROMPTS)
@@ -63,7 +64,8 @@ def main():
     tok = AutoTokenizer.from_pretrained(args.model)
     tok.padding_side = "left"
     dtype = torch.bfloat16 if torch.cuda.is_bf16_supported() else torch.float16
-    base = AutoModelForCausalLM.from_pretrained(args.model, dtype=dtype, device_map={"": 0})
+    quant = BitsAndBytesConfig(load_in_4bit=True, bnb_4bit_quant_type="nf4", bnb_4bit_compute_dtype=dtype) if args.qlora else None
+    base = AutoModelForCausalLM.from_pretrained(args.model, dtype=dtype, quantization_config=quant, device_map={"": 0})
     model = PeftModel.from_pretrained(base, args.adapter)
     model.eval()
 

@@ -116,3 +116,14 @@ Notes:
 - Tuned wins come from no stock opener, no "good sir", shorter and more direct answers.
 - Facts are weak for all four models on trivia: wrong NATO member, invented Nobel winners, Electro called DC, wrong Super Bowl lists, wrong Taylor Swift albums. Fine-tuning a 2B model does not add knowledge.
 - LFM3 tuned keeps some factual mistakes the base gets right (sky colour physics reversed, Sweden as newest NATO member, evergreen plants).
+
+## 2026-12-13: LoRA vs QLoRA on Qwen3.5-2B, 9B data, fair eval
+
+QLoRA eval now loads the base in 4-bit, as in training (`src/eval.py --qlora`). Same data (275 pairs), same settings.
+
+| Run | Peak GPU (training) | Time | Loss | Pass rate, tuned | Archaic per 100 | Grammar errors |
+|---|---|---|---|---|---|---|
+| LoRA (16-bit base) | 4.46 GB | 1.7 min | 1.95 to 1.14 | 0.34 | 3.8 | 2 |
+| QLoRA (4-bit base) | 2.29 GB | 1.7 min | 2.01 to 1.19 | 0.32 | 3.7 | 2 |
+
+QLoRA halves the memory for the same time and almost the same quality. Answers are close to the LoRA ones, often near word for word (NATO, narcissist). Some drift to modern English ("possesses" where LoRA wrote "possesseth"). On a 2B model the memory saving is not needed on the laptop; on the 9B it would be the difference between fitting and not.
