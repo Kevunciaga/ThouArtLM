@@ -14,4 +14,4 @@ Log every result in `notes/log.md` (date, what we ran, settings, what came out).
 10. [x] Dry run of the whole method with the 2B as teacher (self-distillation): results in `notes/log.md`.
 11. [x] Download Kaggle output into `data/`, train LFM3 and Qwen3.5-2B on the 9B data (`src/train.py`), eval (`src/eval.py`), blind A/B (`notes/ab_*.md`).
 12. [x] LoRA vs QLoRA on the winner, fair eval (4-bit base for QLoRA).
-13. [ ] DPO.
+13. [x] DPO first run (notes/log.md). Next: stop it overdoing -eth.

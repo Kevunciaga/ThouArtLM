@@ -127,3 +127,28 @@ QLoRA eval now loads the base in 4-bit, as in training (`src/eval.py --qlora`). 
 | QLoRA (4-bit base) | 2.29 GB | 1.7 min | 2.01 to 1.19 | 0.32 | 3.7 | 2 |
 
 QLoRA halves the memory for the same time and almost the same quality. Answers are close to the LoRA ones, often near word for word (NATO, narcissist). Some drift to modern English ("possesses" where LoRA wrote "possesseth"). On a 2B model the memory saving is not needed on the laptop; on the 9B it would be the difference between fitting and not.
+
+## 2026-12-13: DPO on Qwen3.5-2B
+
+Setup:
+- Start point: SFT LoRA (`runs/qwen2b_from_9b`) merged into the base, saved as `runs/qwen2b_sft_merged`. A new LoRA adapter is trained with DPO on top. With PEFT, the reference model is the merged model with the new adapter off, so the reference is the SFT model.
+- Pairs (`src/dpo_pairs.py`): 800 fresh Dolly prompts (not the 800 SFT prompts, not the test set). The SFT model wrote 4 answers each, no prompt, temperature 0.8. Rule check picks chosen = most archaic passing answer, rejected = least archaic failing answer; cut-off answers dropped. 399 pairs kept. Chosen 7.6 archaic words per 100, rejected 1.9.
+- Training (`src/dpo.py`): DPO sigmoid loss + 0.2 x SFT loss on chosen, beta 0.1, LoRA rank 16, batch 16.
+
+| Run | lr | Epochs | Time | Final reward accuracy | Final margin |
+|---|---|---|---|---|---|
+| v1 | 5e-6 | 1 | 2.0 min | 0.69 | 0.02 |
+| v2 | 5e-5 | 2 | 4.0 min | 1.00 | 3.99 |
+
+v1 barely moved (too low a learning rate for LoRA). v2 eval, 50 test prompts, no prompt ("base" here is the SFT model):
+
+| Model | Pass rate | Archaic per 100 | Grammar errors |
+|---|---|---|---|
+| SFT (no prompt) | 0.32 | 3.6 | 1 |
+| SFT + DPO (no prompt) | **0.90** | 14.6 | 4 |
+
+What it shows:
+- DPO fixed the drift into modern English: pass rate 0.32 to 0.90.
+- It overshoots. "-eth" words went from 109 to 265 across the 50 answers, and 4 answers use made-up forms ("I ameth", "beeth"). Reward accuracy hit 1.0 by step 32: the pairs are easy, and DPO is optimising the same rule check we score with, so the rule-check number flatters it (reward hacking).
+- Facts are unchanged or worse (NATO answer got stranger). DPO shapes style, not knowledge.
+- Next: add the fake forms to the rule check as errors, rebuild pairs so they count against an answer, retrain with fewer steps or a lower lr, and judge by reading, not only by the rule check.
