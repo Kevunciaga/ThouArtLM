@@ -32,6 +32,7 @@ MAX_NEW = 250
 # Dolly categories that need no reference passage
 CATEGORIES = {"open_qa", "general_qa", "brainstorming", "creative_writing", "classification"}
 N_HELD_OUT = 40  # Dolly prompts kept for the test set, never trained on
+N_EVAL_EXTRA = 150  # more test prompts from the end of the pool (with the 10 hand-written: 200), never trained on
 
 
 def load_teacher():
@@ -74,7 +75,7 @@ def run_test(tok, model):
         print(f"wrote {path} in {seconds:.0f} s", flush=True)
 
 
-def dolly_prompts():
+def shuffled_dolly():
     from datasets import load_dataset
 
     rows = load_dataset("databricks/databricks-dolly-15k", split="train")
@@ -85,7 +86,20 @@ def dolly_prompts():
         and 10 <= len(r["instruction"]) <= 300 and r["instruction"].strip().lower() not in excluded
     })
     random.Random(42).shuffle(prompts)
-    return prompts[:N_HELD_OUT], prompts[N_HELD_OUT:]
+    return prompts
+
+
+def dolly_prompts():
+    """(held-out test prompts, training pool). The pool stops before the last N_EVAL_EXTRA prompts;
+    earlier pool indices are unchanged, so pool[:800] and pool[800:1600] are the same as before."""
+    prompts = shuffled_dolly()
+    return prompts[:N_HELD_OUT], prompts[N_HELD_OUT:-N_EVAL_EXTRA]
+
+
+def eval_prompts():
+    """All Dolly test prompts: the original 40 held out, then the 150 kept back from the end."""
+    prompts = shuffled_dolly()
+    return prompts[:N_HELD_OUT] + prompts[-N_EVAL_EXTRA:]
 
 
 def run_generate(tok, model, n, few_shot):
