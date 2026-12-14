@@ -200,3 +200,16 @@ What it shows:
 - Both beat SFT on 275 answers by about 10 points. The difference is the data (687 answers instead of 275, many of them picked by the same rule check we score with), not the loss.
 - Facts are still wrong in both (egg boiling times are nonsense). Style moves, knowledge does not.
 - A first eval by mistake used only the 10 built-in prompts (both 0.9). Always pass `--test-file data/test_prompts.jsonl`.
+
+### Real -eth / -est word list from the KJV and Shakespeare
+
+`src/make_wordlist.py` reads Project Gutenberg #10 (King James Bible) and #100 (Complete Works of Shakespeare), both public domain, and writes every -eth / -est word to `wordlists/archaic_eth_est.txt` (1,326 words). The rule check now sorts each -eth / -est word:
+- ordinary modern word ("priest", "largest", "northwest", from `/usr/share/dict/words`): not archaic
+- in the KJV or Shakespeare, or a modern verb with the old ending ("chargeth", "listeneth"): real, counts as archaic
+- ending stuck on a verb that never takes it ("beeth", "ameth", "havest"): error
+- an e too many ("hopeeth", "serveeth", "seeeth"): error
+- anything else ("fluctueth"): counts for nothing, so made-up words earn no style points
+
+Two words on the old hand-made fake list are real: "willeth" (Romans 9:16) and "beest" ("if thou beest he").
+
+Re-scored with the new check (50 test prompts, tuned, no prompt): SFT 0.34 to 0.32, DPO v2 0.64 to 0.60, DPO v3 0.50, hard 0.44, logits 0.42 (unchanged). It mostly catches misspellings the old check missed. 41 of the 687 answers in `distill/pairs.jsonl` now fail, mostly for misspelt forms.

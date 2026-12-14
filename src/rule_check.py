@@ -8,6 +8,7 @@ Rules follow notes/style_guide.md. It is a heuristic: it misses some errors and 
 """
 
 import json
+import os
 import re
 import sys
 from collections import Counter
@@ -44,23 +45,56 @@ OPENERS = re.compile(
 )  # the last group is a tic the 2B teacher passed on: "Thou shalt know that...", "Thou knowest that..."
 GOOD_SIR = re.compile(r"\bgood (sir|maid|madam|lady|friend)\b", re.I)
 OVERDONE = {"forsooth", "verily", "hark", "lo"}
-# made-up archaic forms: -eth/-est stuck on words that never take it ("I ameth", "it beeth")
-FAKE_ARCHAIC = {
-    "ameth", "areth", "iseth", "beeth", "waseth", "wereth", "haveth", "haseth", "caneth", "willeth",
-    "shalleth", "mayeth", "musteth", "wouldeth", "couldeth", "shouldeth", "mighteth", "beest",
-}
+# Real -eth / -est forms from the King James Bible and Shakespeare (src/make_wordlist.py)
+HERE = os.path.dirname(os.path.abspath(__file__))
+REAL_FORMS = {line.split("\t")[0] for line in open(os.path.join(HERE, "..", "wordlists", "archaic_eth_est.txt"))}
+# A modern English word list, if the system has one: it tells ordinary words ("priest", "largest") from verb
+# forms, and lets modern verbs take the old ending ("chargeth", "listeneth"). Without it, NOT_VERBS is used
+# and every -eth / -est form outside REAL_FORMS counts as unknown.
+DICT = "/usr/share/dict/words"
+ENGLISH = {w.strip().lower() for w in open(DICT) if w.strip().isalpha()} if os.path.exists(DICT) else set()
+# These never take -eth / -est: "I ameth", "it beeth", "thou havest" are made up (the old forms are am, is,
+# art, hath, hast, can, canst...). Real exceptions such as "willeth" and "beest" are in REAL_FORMS.
+NO_ENDING = {"am", "is", "are", "be", "was", "were", "have", "has", "can", "will", "shall", "may", "must",
+             "would", "could", "should", "might"}
 MAX_ARCHAIC = 18.0  # more archaic words per 100 than this reads as caricature (9B teacher: about 9)
 
 
-def is_eth_est(word):
+def eth_est_kind(word):
+    """What an -eth / -est word is: None (not one, or an ordinary word like "forest"), "real" (in the KJV or
+    Shakespeare, or a modern verb with the old ending), "fake" (ending on a verb that never takes it),
+    "misspelt" ("hopeeth" for "hopeth"), or "unknown" (none of these, e.g. "fluctueth")."""
     w = word.lower()
-    return len(w) > 4 and (w.endswith("eth") or w.endswith("est")) and w not in NOT_VERBS
+    if len(w) <= 4 or not (w.endswith("eth") or w.endswith("est")) or w in NOT_VERBS or w in ENGLISH:
+        return None
+    if w in REAL_FORMS:
+        return "real"
+    base = w[:-3]
+    stems = {base, base + "e"}
+    if base.endswith("i"):
+        stems.add(base[:-1] + "y")  # carrieth
+    if len(base) > 2 and base[-1] == base[-2]:
+        stems.add(base[:-1])  # sitteth
+    if stems & NO_ENDING:
+        return "fake"
+    if w.endswith("eeth") or w.endswith("eest"):
+        return "misspelt"  # an e too many: "hopeeth", "serveeth" (real ones like "seeth" are in REAL_FORMS)
+    if stems & ENGLISH:
+        return "real"
+    return "unknown"
+
+
+def is_eth_est(word):
+    """Looks like an old verb form, real or not (for the grammar rules)."""
+    return eth_est_kind(word) is not None
 
 
 def check(text):
     words = [w.lower() for w in WORD.findall(text)]
     n = max(len(words), 1)
-    markers = sum(1 for w in words if w in MARKERS or is_eth_est(w))
+    kinds = {w: eth_est_kind(w) for w in set(words)}
+    # only real forms count as archaic, so made-up words earn nothing
+    markers = sum(1 for w in words if w in MARKERS or kinds[w] == "real")
     errors = []
     for a, b in zip(words, words[1:]):
         if a == "thou" and b in MODERN_AFTER_THOU:
@@ -73,7 +107,7 @@ def check(text):
             errors.append(f"{a} {b}")  # "it makest": -est belongs to thou, -eth to he/she/it
         if a == "you" and b in {"art", "hast", "dost", "knowest", "wilt", "shalt", "canst"}:
             errors.append(f"you {b}")
-    errors += [f"fake {w}" for w in words if w in FAKE_ARCHAIC]
+    errors += [f"{kinds[w]} {w}" for w in words if kinds[w] in ("fake", "misspelt")]
     thou_forms = sum(1 for w in words if w in {"thou", "thee", "thy", "thine"})
     you_forms = sum(1 for w in words if w in {"you", "your", "yours", "yourself"})
     if thou_forms and you_forms:
