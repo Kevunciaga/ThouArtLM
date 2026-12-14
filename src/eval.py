@@ -110,6 +110,13 @@ def main():
     os.makedirs("data", exist_ok=True)
     json.dump(key, open(f"data/ab_{args.tag}_key.json", "w"), indent=1)
     json.dump(scores, open(os.path.join(args.adapter, "eval_scores.json"), "w"), indent=1)
+    # answers for the model judges on Kaggle (src/kaggle_judge.py)
+    os.makedirs("judge/inputs", exist_ok=True)
+    with open(f"judge/inputs/eval_{args.tag}.jsonl", "w") as f:
+        for name in ("base_prompted", "tuned"):
+            for i, p in enumerate(prompts):
+                f.write(json.dumps({"id": f"{args.tag}/{name}/{i}", "source": f"{args.tag}/{name}",
+                                    "prompt": p, "answer": answers[name][i]}) + "\n")
     print(json.dumps(scores, indent=1))
     print(f"wrote notes/eval_{args.tag}.md, notes/ab_{args.tag}.md in {minutes:.1f} min")
 
