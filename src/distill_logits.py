@@ -28,9 +28,12 @@ import random
 import sys
 import time
 
-import torch
-from peft import LoraConfig, get_peft_model
-from transformers import AutoModelForCausalLM, AutoTokenizer, get_cosine_schedule_with_warmup
+os.environ.setdefault("PYTORCH_CUDA_ALLOC_CONF", "expandable_segments:True")  # less fragmentation on 8 GB
+
+import torch  # noqa: E402
+import torch.utils.checkpoint  # noqa: E402
+from peft import LoraConfig, get_peft_model  # noqa: E402
+from transformers import AutoModelForCausalLM, AutoTokenizer, get_cosine_schedule_with_warmup  # noqa: E402
 
 sys.path.insert(0, os.path.dirname(__file__))
 from baseline import PROMPTS as TEST_PROMPTS  # noqa: E402
@@ -91,14 +94,40 @@ def collate(examples, pad_id):
     return batch
 
 
-def distill_loss(logits, top_ids, top_lp, target, mask):
-    """Per-position kl and ce, averaged over answer positions. logits: [B, T, V] from the student."""
-    lse = logits.float().logsumexp(-1)                                    # [B, T], log of the softmax total
-    student_top = logits.gather(-1, top_ids).float() - lse[..., None]     # student log-prob of the teacher's 20
+def distill_loss(logits, top_ids, top_lp, target):
+    """kl and ce at each position. logits: [N, V] student scores for N answer positions."""
+    lse = logits.float().logsumexp(-1)                                    # [N], log of the softmax total
+    student_top = logits.gather(-1, top_ids).float() - lse[:, None]       # student log-prob of the teacher's 20
     teacher = top_lp.float().softmax(-1)                                  # teacher top 20, renormalised
     kl = (teacher * (teacher.clamp_min(1e-9).log() - student_top)).sum(-1)
-    ce = lse - logits.gather(-1, target[..., None]).squeeze(-1).float()
-    return kl[mask].mean(), ce[mask].mean()
+    ce = lse - logits.gather(-1, target[:, None]).squeeze(-1).float()
+    return kl, ce
+
+
+def chunked_loss(model, batch, chunk=64):
+    """Run the student, then score the answer positions 64 at a time.
+
+    A full [positions x 248k vocab] score table, plus its fp32 copy and gradient, does not fit on an 8 GB laptop
+    GPU next to the model. Each chunk is recomputed in the backward pass (checkpoint), so only one chunk's
+    table exists at a time.
+    """
+    inner = model.get_base_model()
+    hidden = inner.get_decoder()(input_ids=batch["input_ids"], attention_mask=batch["attention_mask"]).last_hidden_state
+    mask = batch["mask"]
+    h, top_ids, top_lp, target = hidden[mask], batch["top_ids"][mask], batch["top_lp"][mask], batch["target"][mask]
+    head = inner.get_output_embeddings()
+
+    def score(h_part, ids_part, lp_part, target_part):
+        kl, ce = distill_loss(head(h_part), ids_part, lp_part, target_part)
+        return kl.sum(), ce.sum()
+
+    kl_total = ce_total = 0.0
+    for i in range(0, len(h), chunk):
+        part = slice(i, i + chunk)
+        kl, ce = torch.utils.checkpoint.checkpoint(score, h[part], top_ids[part], top_lp[part], target[part],
+                                                   use_reentrant=False)
+        kl_total, ce_total = kl_total + kl, ce_total + ce
+    return kl_total / len(h), ce_total / len(h)
 
 
 def main():
@@ -158,8 +187,7 @@ def main():
             for idx in group:
                 b = {k: v.to(model.device) for k, v in collate([examples[i] for i in idx], pad_id).items()}
                 with torch.autocast("cuda", dtype=dtype):
-                    logits = model(input_ids=b["input_ids"], attention_mask=b["attention_mask"]).logits
-                kl, ce = distill_loss(logits, b["top_ids"], b["top_lp"], b["target"], b["mask"])
+                    kl, ce = chunked_loss(model, b)
                 loss = (args.kl_weight * kl + args.ce_weight * ce) / len(group)
                 scaler.scale(loss).backward()
                 kl_sum += kl.item() / len(group)
