@@ -168,3 +168,35 @@ All scored with the new, stricter rule check, 50 test prompts, no prompt:
 | DPO v3 (lr 2e-5, natural chosen) | 0.50 | 7.2 | 3 | 0 | 162 |
 
 v3 reads most like the 9B teacher (about 9 per 100): more archaic than SFT, no made-up forms, no caricature. v2 still scores higher on pass rate but reads as caricature. Answers stay close to SFT in content (narcissist answer almost word for word); facts unchanged (Georgia mascot still wrong). Keep v3 as the DPO result.
+
+### Logit distillation vs plain SFT, same 687 answers
+
+Teacher pass on Kaggle (`src/kaggle_logits.py`): Qwen3.5-9B in 4-bit, with the archaic system prompt and 3 examples, read 687 answers (`distill/pairs.jsonl`: 270 of its own passing answers, 417 DPO v2 chosen answers) and saved its top 20 next-token log-probabilities at every answer position. 86,853 positions. The written token is in the 9B's top 20 at 97% of positions and is its first choice at 71%; the top 20 hold 97% of its probability on average.
+
+Student (`src/distill_logits.py`): Qwen3.5-2B, LoRA r16, bare question with no system prompt, same answer tokens. Two runs, identical except for the loss:
+- logits: KL between the 9B's top 20 (renormalised) and the student's full-vocabulary probabilities.
+- hard: plain SFT loss on the written tokens.
+The loss is computed 64 answer positions at a time (checkpointed), because the full 248k-vocabulary table did not fit next to the model on the 8 GB laptop GPU. Peak 4.36 GB, 6.1 min each, 86 steps (2 epochs, batch 16).
+
+| Run | KL to teacher, start to end | SFT loss, start to end |
+|---|---|---|
+| logits | 1.48 to 0.64 | 2.02 to 1.22 |
+| hard | 1.48 to 1.20 | 2.02 to 0.83 |
+
+Each run gets good at what it is trained on: the logits run thinks more like the 9B, the hard run copies the written words more exactly.
+
+Eval, 50 test prompts, no prompt, stricter rule check:
+
+| Model | Pass rate | Archaic per 100 | Grammar errors | Overdone |
+|---|---|---|---|---|
+| Base + archaic prompt | 0.30 | 5.9 | 7 | 2 |
+| SFT on 275 9B answers | 0.32 | 3.6 | 1 | 0 |
+| hard (SFT on 687 answers) | 0.44 | 4.9 | 1 | 1 |
+| logits (KL on 687 answers) | 0.42 | 4.9 | 1 | 0 |
+| DPO v3 | 0.50 | 7.2 | 3 | 2 |
+
+What it shows:
+- Logits and hard are the same within noise (50 prompts, about plus or minus 7 points). On this style task, the teacher's probabilities added nothing measurable over its written words.
+- Both beat SFT on 275 answers by about 10 points. The difference is the data (687 answers instead of 275, many of them picked by the same rule check we score with), not the loss.
+- Facts are still wrong in both (egg boiling times are nonsense). Style moves, knowledge does not.
+- A first eval by mistake used only the 10 built-in prompts (both 0.9). Always pass `--test-file data/test_prompts.jsonl`.
