@@ -213,3 +213,28 @@ What it shows:
 Two words on the old hand-made fake list are real: "willeth" (Romans 9:16) and "beest" ("if thou beest he").
 
 Re-scored with the new check (50 test prompts, tuned, no prompt): SFT 0.34 to 0.32, DPO v2 0.64 to 0.60, DPO v3 0.50, hard 0.44, logits 0.42 (unchanged). It mostly catches misspellings the old check missed. 41 of the 687 answers in `distill/pairs.jsonl` now fail, mostly for misspelt forms.
+
+### Two judges, baseline on the 200-prompt test set
+
+`src/kaggle_judge.py` on Kaggle (T4 x2, 4-bit), 1,350 answers, about 4 h 55 min in all (Qwen3.5-9B about 1 h 50 min, Gemma 4 12B about 8 answers a minute). Every reply parsed. Scores are 1 to 5; "good" means all three scores are 4 or more; "both good" means both judges say good.
+
+| Source | n | Rule check pass | Qwen good | Gemma good | Both good |
+|---|---|---|---|---|---|
+| control: modern answers | 100 | 0.00 | 0.00 | 0.00 | 0.00 |
+| control: DPO v2 answers | 50 | 0.60 | 0.52 | 0.72 | 0.52 |
+| Base Qwen 2B + archaic prompt | 200 | 0.30 | 0.38 | 0.57 | 0.33 |
+| SFT on 275 answers | 200 | 0.35 | 0.32 | 0.54 | 0.28 |
+| logits (KL on 687 answers) | 200 | 0.38 | 0.36 | 0.53 | 0.33 |
+| hard (SFT on 687 answers) | 200 | 0.46 | 0.41 | 0.62 | 0.35 |
+| SFT merged + archaic prompt (DPO v3 start) | 200 | 0.50 | 0.48 | 0.65 | 0.42 |
+| DPO v3 | 200 | 0.57 | 0.52 | 0.69 | 0.45 |
+
+The judges agree on good or not good for 73% of answers. Full table with style, grammar and helpful means: `python src/kaggle_judge.py report judge/judged.jsonl`.
+
+What it shows:
+- Both judges reject modern English every time (style about 1.0). They are not rubber stamps.
+- Neither judge catches made-up or misspelt -eth / -est words well. On the 30 answers with such words, Gemma still calls 70% good and its grammar score is the same as on clean answers (4.4 vs 4.5). Qwen calls 33% good, grammar 3.3 vs 3.5. Gemma is the more lenient judge overall. So the data filter keeps all three: rule check plus both judges.
+- The DPO v2 control is not a clean "bad" control: many of those answers are fine, only some have the "beeth" and "ameth" kind.
+- Qwen as a judge marks modern answers low on helpful too (1.7 against Gemma's 3.1), so its helpful score is mixed up with style.
+- The order of the models is the same as with the rule check. DPO v3 is best at 0.45 both good. Its gain over its own start (0.42) is within noise; its gain over the base model with the prompt (0.33) is about at the edge of noise for n = 200.
+- The target is 0.70 both good. The best model is at 0.45, so better data (step 5) has a gap of about 25 points to close.
