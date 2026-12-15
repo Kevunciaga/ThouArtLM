@@ -141,6 +141,11 @@ def is_good(scores):
     return scores is not None and min(scores.values()) >= GOOD
 
 
+def is_good_style(scores):
+    """Good on style and grammar only, helpful ignored: the second number in the final report."""
+    return scores is not None and min(scores["style"], scores["grammar"]) >= GOOD
+
+
 def report(path):
     sys.path.insert(0, os.path.dirname(__file__))
     from rule_check import check, passes
@@ -155,7 +160,7 @@ def report(path):
     header = ["Source", "n", "Rule check pass"]
     for k in keys:
         header += [f"{k} style", f"{k} grammar", f"{k} helpful", f"{k} good"]
-    header += ["Both good"] if len(keys) == 2 else []
+    header += ["Both good", "Both good, style only"] if len(keys) == 2 else []
     print("| " + " | ".join(header) + " |")
     print("|" + "---|" * len(header))
     for source, rs in groups.items():
@@ -168,6 +173,7 @@ def report(path):
             cells.append(f"{sum(is_good(r[k]) for r in rs) / n:.2f}")
         if len(keys) == 2:
             cells.append(f"{sum(is_good(r[keys[0]]) and is_good(r[keys[1]]) for r in rs) / n:.2f}")
+            cells.append(f"{sum(is_good_style(r[keys[0]]) and is_good_style(r[keys[1]]) for r in rs) / n:.2f}")
         print("| " + " | ".join(cells) + " |")
     if len(keys) == 2:
         both = [r for r in rows if r[keys[0]] and r[keys[1]]]
