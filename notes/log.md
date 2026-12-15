@@ -238,3 +238,20 @@ What it shows:
 - Qwen as a judge marks modern answers low on helpful too (1.7 against Gemma's 3.1), so its helpful score is mixed up with style.
 - The order of the models is the same as with the rule check. DPO v3 is best at 0.45 both good. Its gain over its own start (0.42) is within noise; its gain over the base model with the prompt (0.33) is about at the edge of noise for n = 200.
 - The target is 0.70 both good. The best model is at 0.45, so better data (step 5) has a gap of about 25 points to close.
+
+### Ceiling check: helpful only, plain modern answers vs DPO v3
+
+`python src/kaggle_judge.py judge-plain` on Kaggle, 400 answers, both judges, helpful score only (style ignored). Same 200 prompts.
+
+| Answers | Qwen 4+ | Gemma 4+ | Both 4+ |
+|---|---|---|---|
+| Base Qwen 2B, plain modern English | 0.52 | 0.54 | 0.46 |
+| DPO v3, archaic | 0.66 | 0.62 | 0.56 |
+
+Not a clean ceiling. Eval generation stops at 250 new tokens, and the plain answers are long (median 169 words against 103 for DPO v3), so 129 of 200 plain answers are cut off mid-sentence and the judges mark them down. On the 55 prompts where the plain answer finished, plain scores 0.55 and DPO v3 scores 0.49, which is level within noise (n = 55).
+
+What it shows:
+- Archaic training does not make answers less helpful: it is equal to plain when the answer is complete.
+- The helpful score for a 2B model is about 0.5 to 0.55 on this rubric, so "both judges good on all three scores" cannot reach 0.70 by style work alone. Helpfulness has to move (better teacher answers, filtering on helpful), or the target has to drop.
+- The helpful-only prompt is stricter than the three-score prompt: DPO v3 got 0.65 helpful before and 0.56 now, so numbers from the two prompts cannot be compared.
+- A length limit on generation changes what a judge sees. Judge only finished answers, or set the limit high enough.
