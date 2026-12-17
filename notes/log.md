@@ -255,3 +255,14 @@ What it shows:
 - The helpful score for a 2B model is about 0.5 to 0.55 on this rubric, so "both judges good on all three scores" cannot reach 0.70 by style work alone. Helpfulness has to move (better teacher answers, filtering on helpful), or the target has to drop.
 - The helpful-only prompt is stricter than the three-score prompt: DPO v3 got 0.65 helpful before and 0.56 now, so numbers from the two prompts cannot be compared.
 - A length limit on generation changes what a judge sees. Judge only finished answers, or set the limit high enough.
+
+### Judges against the rule check: 10 answers read by hand
+
+Base Qwen 2B + archaic prompt: 90 of 200 answers get style and grammar 4+ from both judges but fail the rule check. I read 10 at random (seed 1).
+
+- 7 of 10: the rule check is right. Archaic only in the first sentence, then plain modern English (1.6 to 2.2 archaic words per 100, one with 0.0); "thou" mixed with "you" (2); "thou know" (1). The judges rate the opening and miss the rest. Several also have wrong facts (Ultron called DC, Azure pools called "database connections", the NFL list refused), which the helpful score is for.
+- 3 of 10: the rule check is too strict. Good archaic answers (7.1 per 100 in one) fail only because they open with a stock phrase ("Thou knowest well", "Thou shalt know", "Hark!").
+
+What it shows:
+- The 0.70 style-only score of the prompted base model is inflated by judges that read the opening and skim the rest. Fine-tuning's gain is spread through the whole answer, which the judges barely measure.
+- Keep all three in the data filter. Judges cannot replace the rule check, and the rule check's stock-opener penalty needs a second look (3 of 10 here).
